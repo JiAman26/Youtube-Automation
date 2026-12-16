@@ -1,0 +1,17 @@
+name: Daily YouTube Automation
+
+on:
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Download project
+        uses: actions/checkout@v4
+
+      - name: Test Python
+        run: |
+          python --version
+          echo "GitHub Actions is working!"
