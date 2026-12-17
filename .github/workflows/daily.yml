@@ -1,38 +1,79 @@
-name: Shorts (3 batches/day)
+
+name: Cartoon Comedy Shorts
+
 on:
+  workflow_dispatch:
+
   schedule:
     - cron: "0 15 * * *"
     - cron: "0 21 * * *"
     - cron: "0 1 * * *"
-  workflow_dispatch: {}
+
 permissions:
   contents: write
+
+concurrency:
+  group: cartoon-shorts
+  cancel-in-progress: false
+
 jobs:
   run:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 120
+
     steps:
       - uses: actions/checkout@v4
+
       - uses: actions/setup-python@v5
-        with: { python-version: "3.11" }
-      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
-      - run: pip install -r requirements.txt
-      - name: Pick slot from run hour (UTC)
+        with:
+          python-version: "3.11"
+
+      - name: Install FFmpeg
         run: |
-          H=$(date -u +%H); H=$((10#$H))
-          if [ "$H" -ge 12 ] && [ "$H" -le 18 ]; then echo "SLOT=0" >> $GITHUB_ENV
-          elif [ "$H" -ge 19 ] && [ "$H" -le 23 ]; then echo "SLOT=1" >> $GITHUB_ENV
-          else echo "SLOT=2" >> $GITHUB_ENV; fi
-      - run: python main.py
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+
+      - name: Install Python packages
+        run: |
+          pip install -r requirements.txt
+
+      - name: Set schedule slot
+        run: |
+          H=$(date -u +%H)
+          H=$((10#$H))
+
+          if [ "$H" -ge 12 ] && [ "$H" -le 18 ]; then
+            echo "SLOT=0" >> "$GITHUB_ENV"
+          elif [ "$H" -ge 19 ]; then
+            echo "SLOT=1" >> "$GITHUB_ENV"
+          else
+            echo "SLOT=2" >> "$GITHUB_ENV"
+          fi
+
+      - name: Generate cartoon Shorts
+        run: python main.py
         env:
           YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
           YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
           YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
+
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           USE_AI: ${{ secrets.ANTHROPIC_API_KEY != '' && '1' || '0' }}
-          VIDEOS_PER_BATCH: "2"
-          BATCHES_PER_DAY: "3"
-      - name: Remember used topics
+          ANTHROPIC_MODEL: claude-sonnet-5-5
+
+          VIDEOS_PER_BATCH: "1"
+          MADE_FOR_KIDS: "false"
+          PRIVACY: private
+          IMAGE_WAIT_SECONDS: "46"
+
+      - name: Save used topics
+        if: always()
         run: |
-          git config user.name "github-actions"; git config user.email "actions@github.com"
-          git add used.json && git commit -m "update used topics" && git push || true
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git add used.json
+
+          git diff --cached --quiet || git commit -m "Update used comedy topics"
+
+          git push || true
