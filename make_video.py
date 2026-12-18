@@ -1,4 +1,4 @@
-"""Renders ~20s vertical video: animated tech background, typewriter text, natural free voice. Needs ffmpeg."""
+"""Renders ~20s vertical video: clean light background, typewriter text, natural free voice. Needs ffmpeg."""
 import asyncio, math, os, random, shutil, subprocess, tempfile
 from PIL import Image, ImageDraw, ImageFont
 from content import PALETTES, ACCENTS
@@ -14,7 +14,7 @@ W, H, FPS = 720, 1280, 12
 FONT_PATHS = ["/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
               "C:/Windows/Fonts/arialbd.ttf", "/System/Library/Fonts/Supplemental/Arial Bold.ttf"]
 _rnd = random.Random(5)
-DOTS = [(_rnd.random() * W, _rnd.random() * H, _rnd.uniform(25, 70), _rnd.uniform(3, 7)) for _ in range(18)]
+DOTS = [(_rnd.random() * W, _rnd.random() * H, _rnd.uniform(25, 70), _rnd.uniform(3, 7)) for _ in range(12)]
 
 
 def font(size):
@@ -67,29 +67,46 @@ def draw_text_block(d, text, cx, top, maxw, maxh, fill, hi=100, frac=1.0):
         part = line[:max(0, show)]
         show -= len(line)
         if part:
-            d.text((cx - w / 2, y), part, font=f, fill=fill, stroke_width=max(3, size // 14), stroke_fill=(10, 10, 20))
+            d.text((cx - w / 2, y), part, font=f, fill=fill, stroke_width=max(2, size // 16), stroke_fill=(20, 20, 30))
         y += size * 1.3
 
 
-def draw_bg(src, accent, t):
-    """Moving grid lines + floating glowing dots over the gradient."""
+def draw_bg(src, accent, t, clean=True):
+    """Clean light background with subtle movement for quiz style."""
     img = src.copy()
     d = ImageDraw.Draw(img)
-    sp = 80
-    off = int(t * 28) % sp
-    for y in range(-sp, H, sp):
-        yy = y + off
-        if 0 <= yy < H:
-            col = tuple(min(255, c + 22) for c in src.getpixel((2, yy)))
-            d.line([(0, yy), (W, yy)], fill=col, width=2)
-    for x in range(0, W, sp):
-        col = tuple(min(255, c + 16) for c in src.getpixel((x, H // 2)))
-        d.line([(x, 0), (x, H)], fill=col, width=2)
-    for i, (x0, y0, speed, r) in enumerate(DOTS):
-        x = x0 + math.sin(t * 0.9 + i) * 22
-        y = (y0 - t * speed) % H
-        col = tuple((accent[k] + src.getpixel((int(x) % W, int(y)))[k]) // 2 for k in range(3))
-        d.ellipse([x - r, y - r, x + r, y + r], fill=col)
+
+    if clean:
+        # Very subtle horizontal lines + soft floating dots (much cleaner than before)
+        sp = 90
+        off = int(t * 18) % sp
+        for y in range(-sp, H, sp):
+            yy = y + off
+            if 0 <= yy < H:
+                col = tuple(min(255, c + 8) for c in src.getpixel((2, yy)))
+                d.line([(0, yy), (W, yy)], fill=col, width=1)
+        for i, (x0, y0, speed, r) in enumerate(DOTS):
+            x = x0 + math.sin(t * 0.7 + i) * 12
+            y = (y0 - t * speed * 0.6) % H
+            alpha_col = tuple(min(255, (accent[k] + src.getpixel((int(x) % W, int(y)))[k]) // 3) for k in range(3))
+            d.ellipse([x - r*0.7, y - r*0.7, x + r*0.7, y + r*0.7], fill=alpha_col)
+    else:
+        # original busier style kept as fallback
+        sp = 80
+        off = int(t * 28) % sp
+        for y in range(-sp, H, sp):
+            yy = y + off
+            if 0 <= yy < H:
+                col = tuple(min(255, c + 22) for c in src.getpixel((2, yy)))
+                d.line([(0, yy), (W, yy)], fill=col, width=2)
+        for x in range(0, W, sp):
+            col = tuple(min(255, c + 16) for c in src.getpixel((x, H // 2)))
+            d.line([(x, 0), (x, H)], fill=col, width=2)
+        for i, (x0, y0, speed, r) in enumerate(DOTS):
+            x = x0 + math.sin(t * 0.9 + i) * 22
+            y = (y0 - t * speed) % H
+            col = tuple((accent[k] + src.getpixel((int(x) % W, int(y)))[k]) // 2 for k in range(3))
+            d.ellipse([x - r, y - r, x + r, y + r], fill=col)
     return img
 
 
@@ -110,36 +127,44 @@ def paste_art(img, accent, seg, t, art):
     img.paste(ic, (W - ic.width - 24, 962 - bob // 2), ic)
 
 
-def draw_frame(src, accent, seg, t, dur, progress, art=None):
-    img = draw_bg(src, accent, seg.get("gt", 0) + t)
+def draw_frame(src, accent, seg, t, dur, progress, art=None, clean=True):
+    img = draw_bg(src, accent, seg.get("gt", 0) + t, clean=clean)
     d = ImageDraw.Draw(img)
-    d.rectangle([0, 0, int(W * progress), 14], fill=accent)
-    slide = int((1 - min(1, t / 0.25)) ** 2 * 60)
+
+    # progress bar
+    d.rectangle([0, 0, int(W * progress), 12], fill=accent)
+
+    slide = int((1 - min(1, t / 0.25)) ** 2 * 50)
     st = seg["style"]
     badge = seg.get("badge")
+
     if badge:
-        bf = font(32)
+        bf = font(30)
         bw = d.textlength(badge, font=bf)
-        d.rounded_rectangle([36, 40, 36 + bw + 44, 100], radius=30, fill=accent)
-        d.text((58, 50), badge, font=bf, fill=(15, 15, 30))
+        d.rounded_rectangle([36, 36, 36 + bw + 40, 92], radius=26, fill=accent)
+        d.text((56, 46), badge, font=bf, fill=(255, 255, 255))
+
     if st == "count":
-        lab = font(56)
+        lab = font(52)
         s = "THINK FAST"
-        d.text(((W - d.textlength(s, font=lab)) / 2, 330), s, font=lab, fill=(255, 255, 255))
-        big = font(420)
+        d.text(((W - d.textlength(s, font=lab)) / 2, 320), s, font=lab, fill=(40, 40, 50))
+        big = font(380)
         n = seg["text"]
-        d.text(((W - d.textlength(n, font=big)) / 2, 440 + slide), n, font=big, fill=accent, stroke_width=10, stroke_fill=(10, 10, 20))
+        d.text(((W - d.textlength(n, font=big)) / 2, 430 + slide), n, font=big, fill=accent, stroke_width=8, stroke_fill=(20, 20, 30))
     else:
-        color = accent if st in ("hook", "answer", "cta") else (255, 255, 255)
+        # Dark text on light background for better readability (like the reference)
+        color = accent if st in ("hook", "answer", "cta") else (25, 25, 35)
         frac = min(1.0, t / max(0.5, dur * 0.55)) if st == "body" else 1.0
-        draw_text_block(d, seg["text"], W // 2, 150 + slide, W - 120, 790, color, hi=96 if st != "body" else 84, frac=frac)
+        draw_text_block(d, seg["text"], W // 2, 140 + slide, W - 100, 780, color, hi=92 if st != "body" else 80, frac=frac)
+
     if art:
         try:
             paste_art(img, accent, seg, t, art)
         except Exception:
             pass
-    sm = font(34)
-    d.text(((W - d.textlength(CHANNEL_NAME, font=sm)) / 2, 1228), CHANNEL_NAME, font=sm, fill=(255, 255, 255))
+
+    sm = font(32)
+    d.text(((W - d.textlength(CHANNEL_NAME, font=sm)) / 2, 1225), CHANNEL_NAME, font=sm, fill=(80, 80, 90))
     return img
 
 
@@ -180,6 +205,10 @@ def make_video(segments, pal_idx, out_path):
                 art = {"icon": art3d.icon_sprite(segments[0].get("icon", "bulb"), accent, 330), "m": {}}
             except Exception as e:
                 print("3D art skipped:", e)
+
+        # Use clean light style by default (matches reference video better)
+        clean_style = True
+
         wavs, durs = [], []
         for i, seg in enumerate(segments):
             wav = os.path.join(work, f"s{i}.wav")
@@ -192,15 +221,18 @@ def make_video(segments, pal_idx, out_path):
                 dur = max(seg["min"], len((seg.get("say") or "").split()) * 0.35 + 0.5) if fake else seg["min"]
                 run(["-f", "lavfi", "-i", "anullsrc=r=44100:cl=stereo", "-t", f"{dur:.2f}", wav])
             wavs.append(wav); durs.append(dur)
+
         total_t = sum(durs)
         n, elapsed = 0, 0.0
         for seg, dur in zip(segments, durs):
             seg["gt"] = elapsed
             for f in range(max(1, round(dur * FPS))):
                 t = f / FPS
-                draw_frame(src, accent, seg, t, dur, (elapsed + t) / total_t, art).save(os.path.join(work, f"f{n:05d}.jpg"), quality=88)
+                draw_frame(src, accent, seg, t, dur, (elapsed + t) / total_t, art, clean=clean_style).save(
+                    os.path.join(work, f"f{n:05d}.jpg"), quality=90)
                 n += 1
             elapsed += dur
+
         lst = os.path.join(work, "list.txt")
         with open(lst, "w") as fh:
             fh.writelines(f"file '{w}'\n" for w in wavs)
