@@ -91,36 +91,37 @@ FACTS = [
     ]},
 ]
 
+# Clean anatomy-style quizzes matching your reference video
 QUIZZES = [
-    {"q": "Which animal has three hearts?", "options": ["Octopus", "Dolphin", "Penguin"], "answer": 0, "explain": "An octopus has two hearts for its gills and one for its body."},
-    {"q": "Which planet has a day longer than its year?", "options": ["Mars", "Venus", "Jupiter"], "answer": 1, "explain": "Venus rotates so slowly that its day is longer than its year."},
-    {"q": "Which one is a berry in botanical science?", "options": ["Strawberry", "Banana", "Raspberry"], "answer": 1, "explain": "A banana fits the botanical definition of a berry."},
-    {"q": "What is the largest desert on Earth?", "options": ["Sahara", "Gobi", "Antarctica"], "answer": 2, "explain": "Antarctica is a desert because it receives very little precipitation."},
-    {"q": "What is a baby frog called?", "options": ["Tadpole", "Cub", "Chick"], "answer": 0, "explain": "A young frog begins life as a tadpole."},
-    {"q": "Which animal can change its colour?", "options": ["Chameleon", "Elephant", "Horse"], "answer": 0, "explain": "Chameleons can change colour for communication and other reasons."},
-    {"q": "Which is the closest star to Earth?", "options": ["Sirius", "The Sun", "Polaris"], "answer": 1, "explain": "Our Sun is the closest star to Earth."},
-    {"q": "How many sides does a hexagon have?", "options": ["Five", "Six", "Eight"], "answer": 1, "explain": "A hexagon has six sides."},
-    {"q": "Which bird is famous for copying sounds?", "options": ["Parrot", "Ostrich", "Penguin"], "answer": 0, "explain": "Many parrot species can imitate sounds, including human speech."},
-    {"q": "What do bees collect from flowers?", "options": ["Plastic", "Nectar and pollen", "Sand"], "answer": 1, "explain": "Bees collect nectar and pollen from flowers."},
-    {"q": "Which ocean is the largest?", "options": ["Indian", "Atlantic", "Pacific"], "answer": 2, "explain": "The Pacific Ocean is the largest on Earth."},
-    {"q": "What is the shape of a stop sign?", "options": ["Triangle", "Octagon", "Circle"], "answer": 1, "explain": "A standard stop sign has eight sides."},
-    {"q": "Which animal is known as the tallest?", "options": ["Elephant", "Giraffe", "Camel"], "answer": 1, "explain": "The giraffe is the tallest living land animal."},
-    {"q": "What is frozen water called?", "options": ["Steam", "Ice", "Mist"], "answer": 1, "explain": "When water freezes, it becomes ice."},
-    {"q": "Which instrument has black and white keys?", "options": ["Piano", "Drum", "Flute"], "answer": 0, "explain": "A piano is played using a keyboard of black and white keys."},
-    {"q": "Which animal is known for building dams?", "options": ["Beaver", "Tiger", "Zebra"], "answer": 0, "explain": "Beavers build dams using branches, mud and other materials."},
-    {"q": "How many colours are traditionally named in a rainbow?", "options": ["Five", "Seven", "Ten"], "answer": 1, "explain": "The traditional list names seven colours."},
-    {"q": "Which planet is known as the Red Planet?", "options": ["Mars", "Neptune", "Saturn"], "answer": 0, "explain": "Iron-rich dust gives Mars its reddish appearance."},
-    {"q": "What is the largest land animal?", "options": ["Rhino", "African elephant", "Giraffe"], "answer": 1, "explain": "The African elephant is the largest living land animal."},
-    {"q": "Which shape has no corners?", "options": ["Square", "Triangle", "Circle"], "answer": 2, "explain": "A circle has no corners or straight sides."},
+    {"q": "What is the main function of the heart?", "options": ["Clean", "Pump", "Store"], "answer": 1, "explain": "The heart pumps blood throughout the body."},
+    {"q": "What is the main function of the brain?", "options": ["Control", "Digest", "Store"], "answer": 0, "explain": "The brain controls thoughts, movement, and body functions."},
+    {"q": "What is the main function of the kidneys?", "options": ["Breathe", "Move", "Filter"], "answer": 2, "explain": "The kidneys filter waste and extra fluid from the blood."},
+    {"q": "What is the main function of the lungs?", "options": ["Digest", "Breathe", "Repair"], "answer": 1, "explain": "The lungs take in oxygen and remove carbon dioxide."},
+    {"q": "What is the main function of the stomach?", "options": ["Digest", "See", "Hear"], "answer": 0, "explain": "The stomach breaks down food during digestion."},
+    {"q": "What is the main function of the skin?", "options": ["Make", "Pump", "Protect"], "answer": 2, "explain": "The skin protects the body from injury, germs, and the outside world."},
+    {"q": "What is the main function of the eyes?", "options": ["Smell", "See", "Pump"], "answer": 1, "explain": "The eyes allow us to see the world around us."},
+    {"q": "What is the main function of the liver?", "options": ["Filter blood", "Pump blood", "Store oxygen"], "answer": 0, "explain": "The liver filters toxins and helps process nutrients."},
+    {"q": "What is the main function of the bones?", "options": ["Support", "Digest", "Breathe"], "answer": 0, "explain": "Bones support the body and protect important organs."},
+    {"q": "What is the main function of the muscles?", "options": ["Move the body", "Filter blood", "Store fat"], "answer": 0, "explain": "Muscles allow us to move and keep our body stable."},
+    {"q": "What is the main function of the ears?", "options": ["Hear", "See", "Smell"], "answer": 0, "explain": "The ears detect sound and help with balance."},
+    {"q": "What is the main function of the nose?", "options": ["Smell", "Hear", "Taste"], "answer": 0, "explain": "The nose detects smells and helps filter the air we breathe."},
+    {"q": "What is the main function of the tongue?", "options": ["Taste", "See", "Hear"], "answer": 0, "explain": "The tongue helps us taste food and also aids in speaking."},
+    {"q": "What is the main function of the small intestine?", "options": ["Absorb nutrients", "Pump blood", "Store air"], "answer": 0, "explain": "The small intestine absorbs most of the nutrients from food."},
+    {"q": "What is the main function of the large intestine?", "options": ["Absorb water", "Pump blood", "Filter air"], "answer": 0, "explain": "The large intestine absorbs water and forms waste."},
+    {"q": "What is the main function of the bladder?", "options": ["Store urine", "Pump blood", "Digest food"], "answer": 0, "explain": "The bladder stores urine until it is ready to leave the body."},
+    {"q": "What is the main function of the pancreas?", "options": ["Make insulin", "Pump blood", "Store oxygen"], "answer": 0, "explain": "The pancreas helps control blood sugar by making insulin."},
+    {"q": "What is the main function of the gallbladder?", "options": ["Store bile", "Pump blood", "Filter air"], "answer": 0, "explain": "The gallbladder stores bile that helps digest fats."},
+    {"q": "What is the main function of red blood cells?", "options": ["Carry oxygen", "Fight germs", "Clot blood"], "answer": 0, "explain": "Red blood cells carry oxygen from the lungs to the rest of the body."},
+    {"q": "What is the main function of white blood cells?", "options": ["Fight infection", "Carry oxygen", "Store fat"], "answer": 0, "explain": "White blood cells help the body fight infection and disease."},
 ]
 
 PALETTES = [
-    ((20, 20, 55), (95, 45, 160)),
-    ((10, 30, 45), (0, 125, 135)),
-    ((45, 10, 35), (165, 50, 95)),
-    ((15, 15, 25), (60, 70, 120)),
+    ((245, 247, 250), (230, 235, 245)),   # clean light
+    ((250, 250, 255), (235, 240, 250)),   # soft white-blue
+    ((255, 250, 245), (245, 240, 235)),   # warm light
+    ((240, 245, 250), (225, 235, 245)),   # cool light
 ]
-ACCENTS = [(255, 221, 70), (90, 235, 255), (255, 120, 170), (140, 255, 160)]
+ACCENTS = [(220, 50, 50), (30, 120, 220), (40, 160, 90), (180, 80, 40)]  # strong reds/blues for markers
 
 ICONS = ("server", "firewall", "router", "network", "iot", "cpu", "cloud", "shield", "globe", "planet", "bulb")
 ICON_WORDS = [
@@ -128,6 +129,8 @@ ICON_WORDS = [
     ("planet", "planet"), ("venus", "planet"), ("moon", "planet"),
     ("sun", "planet"), ("space", "planet"), ("ocean", "globe"),
     ("internet", "globe"), ("computer", "cpu"), ("brain", "cpu"),
+    ("heart", "bulb"), ("kidney", "bulb"), ("lung", "bulb"), ("stomach", "bulb"),
+    ("skin", "bulb"), ("eye", "bulb"), ("liver", "bulb"), ("bone", "bulb"),
 ]
 
 
