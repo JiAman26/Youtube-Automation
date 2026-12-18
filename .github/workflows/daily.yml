@@ -28,8 +28,11 @@ jobs:
           YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
           YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
           YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
-          USE_AI: ${{ secrets.ANTHROPIC_API_KEY != '' && '1' || '0' }}
+          USE_AI: ${{ (secrets.GEMINI_API_KEY != '' || secrets.ANTHROPIC_API_KEY != '') && '1' || '0' }}
+          CHANNEL_NAME: "Knowledgeable Vibe"
+          VOICE: "en-US-AndrewNeural"
           VIDEOS_PER_BATCH: "2"
           BATCHES_PER_DAY: "3"
       - name: Remember used topics
