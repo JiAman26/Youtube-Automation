@@ -1,9 +1,9 @@
 name: Shorts (3 batches/day)
 on:
   schedule:
-    - cron: "0 15 * * *"
-    - cron: "0 21 * * *"
-    - cron: "0 1 * * *"
+    - cron: "0 16 * * *"
+    - cron: "0 12 * * *"
+    - cron: "0 8 * * *"
   workflow_dispatch: {}
 permissions:
   contents: write
