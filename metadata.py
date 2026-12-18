@@ -1,55 +1,77 @@
-import re
-from config import CHANNEL_NAME
+"""Generate title, description, tags and category for YouTube Shorts."""
 
-PHONE = 60    # phones cut a title near here
-LIMIT = 100   # YouTube refuses titles longer than this
+import random
 
-
-def title_ok(t):
-    """Returns (YouTube accepts it, it also looks good on a phone)."""
-    if not t or len(t) > LIMIT or "<" in t or ">" in t:
-        return False, False
-    shouting = [w for w in re.findall(r"[A-Za-z']+", t) if len(w) > 2 and w.isupper()]
-    return True, len(t) <= PHONE and len(shouting) <= 2
-
-
-def pick_title(cands):
-    """First title that is fine for YouTube and a phone; else the first YouTube accepts; else a trimmed one."""
-    accepted = None
-    for t in cands:
-        t = " ".join(t.split())
-        ok, nice = title_ok(t)
-        if ok and nice:
-            return t
-        if ok and accepted is None:
-            accepted = t
-    if accepted:
-        return accepted
-    return " ".join(cands[-1].split())[:97].rstrip() + "..."
-
+# Tags you specifically requested + a few strong ones for this style of content
+BASE_TAGS = [
+    "shorts",
+    "mathexam",
+    "dance",
+    "english",
+    "mathquiz",
+    "englishlearning",
+    "biology",
+    "generalknowledgequiz",
+    "quiz",
+    "anatomy",
+    "bodyfacts",
+    "learnontiktok",
+    "educational",
+    "trivia",
+    "knowledge",
+]
 
 def make_metadata(item, rng):
-    tech = item.get("cat") == "tech"
-    if item["type"] == "fact":
-        topic = item["hook"]
-        cands = [topic, f"Did you know? {topic}"]
-        if rng.random() < 0.4:
-            cands.reverse()
-        title = pick_title(cands)
-        tags = ["facts", "did you know", "fun facts", "learn something new", "interesting facts"]
-        extra = "#facts #didyouknow"
+    """Return (title, description, tags, category_id)"""
+
+    if item["type"] == "quiz":
+        # Clean quiz-style titles
+        templates = [
+            f"Can You Answer This? {item['q']}",
+            f"Quick Quiz: {item['q']}",
+            f"Do You Know? {item['q']}",
+            f"Test Yourself: {item['q']}",
+            f"Anatomy Quiz – {item['q']}",
+        ]
+        title = rng.choice(templates)
+
+        # Keep title under ~70 characters for better mobile display
+        if len(title) > 70:
+            title = f"Quick Quiz: {item['q']}"
+
+        desc = (
+            f"{item['q']}\n\n"
+            f"Options: {', '.join(item['options'])}\n\n"
+            f"Watch till the end for the answer!\n\n"
+            f"#shorts #mathexam #dance #english #mathquiz #englishlearning "
+            f"#biology #generalknowledgequiz #quiz #anatomy #bodyfacts"
+        )
+
     else:
-        topic = item["q"]
-        prefixes = ["Quiz:", "Can you answer this?", "Quick quiz:"]
-        rng.shuffle(prefixes)
-        title = pick_title([f"{p} {topic}" for p in prefixes] + [topic])
-        tags = ["quiz", "trivia", "general knowledge", "test yourself", "brain teaser"]
-        extra = "#quiz #trivia"
-    if tech:
-        tags += ["tech", "technology", "tech facts", "computers", "coding", "IT", "networking", "cybersecurity"]
-        extra += " #tech #technology #IT #networking"
-    kind = "fact" if item["type"] == "fact" else "quiz"
-    desc = (f"{topic}\n\nA quick 20 second {kind} for curious people of all ages. "
-            f"Follow {CHANNEL_NAME} for new ones every day!\n\n#shorts " + extra)
-    tags += ["shorts", "education", CHANNEL_NAME.lower()]
-    return title, desc, tags, ("28" if tech else "27")
+        # Fact style
+        title = item["hook"]
+        if len(title) > 70:
+            title = title[:67] + "..."
+
+        desc = (
+            f"{item['hook']}\n\n"
+            + "\n".join(item.get("lines", []))
+            + "\n\n"
+            f"#shorts #mathexam #dance #english #mathquiz #englishlearning "
+            f"#biology #generalknowledgequiz #facts #didyouknow #knowledge"
+        )
+
+    # Always include the required tags + a few random extra ones
+    tags = BASE_TAGS.copy()
+    extra = ["science", "learning", "education", "brainteaser", "testyourknowledge", "viral"]
+    rng.shuffle(extra)
+    tags.extend(extra[:4])
+
+    # Remove duplicates while preserving order
+    seen = set()
+    tags = [t for t in tags if not (t in seen or seen.add(t))]
+
+    # YouTube category: 27 = Education
+    category = "27"
+
+    return title, desc, tags, category
