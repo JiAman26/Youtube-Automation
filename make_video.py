@@ -33,7 +33,8 @@ def wrap(d, text, f, maxw):
             if d.textlength(test, font=f) <= maxw or not cur:
                 cur = test
             else:
-                lines.append(cur); cur = word
+                lines.append(cur)
+                cur = word
         lines.append(cur)
     return lines
 
@@ -54,7 +55,7 @@ def draw_text_block(d, text, cx, top, maxw, maxh, fill, hi=100):
     y = top + (maxh - total) / 2
     for line in lines:
         w = d.textlength(line, font=f)
-        d.text((cx - w / 2, y), line, font=f, fill=fill, stroke_width=max(3, size // 14), stroke_fill=(0,0,0))
+        d.text((cx - w / 2, y), line, font=f, fill=fill, stroke_width=max(3, size / 14), stroke_fill=(10, 10, 20))
         y += size * 1.3
 
 
@@ -62,7 +63,7 @@ def draw_frame(bg, accent, seg, t, progress):
     img = bg.copy()
     d = ImageDraw.Draw(img)
     d.rectangle([0, 0, W, 14], fill=(255, 255, 255, 60))
-    d.rectangle([0, 0, int(W * progress), 14], fill=255,255,255)
+    d.rectangle([0, 0, int(W * progress), 14], fill=(255, 255, 255))
     slide = int((1 - min(1, t / 0.25)) ** 2 * 60)
     st = seg["style"]
     if st == "count":
@@ -71,10 +72,10 @@ def draw_frame(bg, accent, seg, t, progress):
         d.text(((W - d.textlength(s, font=lab)) / 2, 330), s, font=lab, fill=(255, 255, 255))
         big = font(420)
         n = seg["text"]
-        d.text(((W - d.textlength(n, font=big)) / 2, 440 + slide), n, font=big, fill=255,255,255, stroke_width=10, stroke_fill=(0,0,0,))
+        d.text(((W - d.textlength(n, font=big)) / 2, 440 + slide), n, font=big, fill=(255, 255, 255), stroke_width=10, stroke_fill=(10, 10, 20))
     else:
-        color = (255, 255, 255)
-        draw_text_block(d, seg["text"], W // 2, 180 + slide, W - 120, 860, color, hi=96 if st != "body" else 84)
+        color = (255, 255, 255)  # White text on black background
+        draw_text_block(d, seg["text"], W / 2, 180 + slide, W - 120, 860, color, hi=96 if st != "body" else 84)
     sm = font(34)
     tag = "@Trending"
     d.text(((W - d.textlength(tag, font=sm)) / 2, 1190), tag, font=sm, fill=(255, 255, 255))
@@ -95,7 +96,10 @@ def make_video(segments, pal_idx, out_path):
     work = tempfile.mkdtemp()
     fake = os.environ.get("FAKE_TTS") == "1"  # offline layout test: silent audio
     try:
-        bg = Image.new("RGB", (W, H), (0, 0, 0))
+        # SOLID BLACK BACKGROUND instead of gradient from palettes
+        bg = Image.new("RGB", (W, H), (0, 0, 0))  # Black background
+        # accent = ACCENTS[pal_idx]  # Removed - using solid white text
+
         wavs, durs = [], []
         for i, seg in enumerate(segments):
             wav = os.path.join(work, f"s{i}.wav")
