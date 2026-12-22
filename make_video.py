@@ -59,7 +59,7 @@ def draw_text_block(d, text, cx, top, maxw, maxh, fill, hi=100):
         y += size * 1.3
 
 
-def draw_frame(bg, accent, seg, t, progress):
+def draw_frame(bg, seg, t, progress):
     img = bg.copy()
     d = ImageDraw.Draw(img)
     d.rectangle([0, 0, W, 14], fill=(255, 255, 255, 60))
@@ -98,7 +98,6 @@ def make_video(segments, pal_idx, out_path):
     try:
         # SOLID BLACK BACKGROUND instead of gradient from palettes
         bg = Image.new("RGB", (W, H), (0, 0, 0))  # Black background
-        # accent = ACCENTS[pal_idx]  # Removed - using solid white text
 
         wavs, durs = [], []
         for i, seg in enumerate(segments):
@@ -120,7 +119,7 @@ def make_video(segments, pal_idx, out_path):
             frames = max(1, round(dur * FPS))
             for f in range(frames):
                 t = f / FPS
-                draw_frame(bg, accent, seg, t, (elapsed + t) / total_t).save(os.path.join(work, f"f{n:05d}.jpg"), quality=88)
+                draw_frame(bg, seg, t, (elapsed + t) / total_t).save(os.path.join(work, f"f{n:05d}.jpg"), quality=88)
                 n += 1
             elapsed += dur
         lst = os.path.join(work, "list.txt")
