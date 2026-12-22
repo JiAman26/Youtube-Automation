@@ -92,18 +92,6 @@ def run(cmd):
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error"] + cmd, check=True)
 
 
-def generate_tts(text, output_file):
-    """Generate TTS using edge-tts with en-US-AndrewNeural voice."""
-    import edge_tts
-    import asyncio
-    
-    async def _tts():
-        communicate = edge_tts.Communicate(text, "en-US-AndrewNeural")
-        await communicate.save(output_file)
-    
-    asyncio.run(_tts())
-
-
 def make_video(segments, pal_idx, out_path):
     work = tempfile.mkdtemp()
     fake = os.environ.get("FAKE_TTS") == "1"  # offline layout test: silent audio
@@ -115,8 +103,9 @@ def make_video(segments, pal_idx, out_path):
         for i, seg in enumerate(segments):
             wav = os.path.join(work, f"s{i}.wav")
             if seg.get("say") and not fake:
+                from gtts import gTTS
                 mp3 = os.path.join(work, f"s{i}.mp3")
-                generate_tts(seg["say"], mp3)
+                gTTS(seg["say"], lang="en", tld="com").save(mp3)
                 dur = max(seg["min"], audio_dur(mp3) / TEMPO + 0.5)
                 run(["-i", mp3, "-af", f"atempo={TEMPO},apad", "-t", f"{dur:.2f}", "-ar", "44100", "-ac", "2", wav])
             else:
