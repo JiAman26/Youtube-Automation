@@ -62,23 +62,23 @@ def draw_text_block(d, text, cx, top, maxw, maxh, fill, hi=100):
 def draw_frame(bg, seg, t, progress):
     img = bg.copy()
     d = ImageDraw.Draw(img)
-    d.rectangle([0, 0, W, 14], fill=(255, 255, 255, 60))
-    d.rectangle([0, 0, int(W * progress), 14], fill=(255, 255, 255))
+    d.rectangle([0, 0, W, 14], fill=(0, 0, 0, 60))  # Black progress bar on white bg
+    d.rectangle([0, 0, int(W * progress), 14], fill=(0, 0, 0))  # Black progress bar fill
     slide = int((1 - min(1, t / 0.25)) ** 2 * 60)
     st = seg["style"]
     if st == "count":
         lab = font(56)
         s = "THINK FAST"
-        d.text(((W - d.textlength(s, font=lab)) / 2, 330), s, font=lab, fill=(255, 255, 255))
+        d.text(((W - d.textlength(s, font=lab)) / 2, 330), s, font=lab, fill=(0, 0, 0))  # Black text
         big = font(420)
         n = seg["text"]
-        d.text(((W - d.textlength(n, font=big)) / 2, 440 + slide), n, font=big, fill=(255, 255, 255), stroke_width=10, stroke_fill=(10, 10, 20))
+        d.text(((W - d.textlength(n, font=big)) / 2, 440 + slide), n, font=big, fill=(0, 0, 0), stroke_width=10, stroke_fill=(255, 255, 255))  # Black text with white stroke
     else:
-        color = (255, 255, 255)  # White text on black background
+        color = (0, 0, 0)  # Black text on white background
         draw_text_block(d, seg["text"], W / 2, 180 + slide, W - 120, 860, color, hi=96 if st != "body" else 84)
     sm = font(34)
     tag = "@Trending"
-    d.text(((W - d.textlength(tag, font=sm)) / 2, 1190), tag, font=sm, fill=(255, 255, 255))
+    d.text(((W - d.textlength(tag, font=sm)) / 2, 1190), tag, font=sm, fill=(0, 0, 0))  # Black text
     return img
 
 
@@ -92,20 +92,31 @@ def run(cmd):
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error"] + cmd, check=True)
 
 
+def generate_tts(text, output_file):
+    """Generate TTS using edge-tts with en-US-AndrewNeural voice."""
+    import edge_tts
+    import asyncio
+    
+    async def _tts():
+        communicate = edge_tts.Communicate(text, "en-US-AndrewNeural")
+        await communicate.save(output_file)
+    
+    asyncio.run(_tts())
+
+
 def make_video(segments, pal_idx, out_path):
     work = tempfile.mkdtemp()
     fake = os.environ.get("FAKE_TTS") == "1"  # offline layout test: silent audio
     try:
-        # SOLID BLACK BACKGROUND instead of gradient from palettes
-        bg = Image.new("RGB", (W, H), (0, 0, 0))  # Black background
+        # WHITE BACKGROUND instead of black
+        bg = Image.new("RGB", (W, H), (255, 255, 255))  # White background
 
         wavs, durs = [], []
         for i, seg in enumerate(segments):
             wav = os.path.join(work, f"s{i}.wav")
             if seg.get("say") and not fake:
-                from gtts import gTTS
                 mp3 = os.path.join(work, f"s{i}.mp3")
-                gTTS(seg["say"], lang="en", tld="com").save(mp3)
+                generate_tts(seg["say"], mp3)
                 dur = max(seg["min"], audio_dur(mp3) / TEMPO + 0.5)
                 run(["-i", mp3, "-af", f"atempo={TEMPO},apad", "-t", f"{dur:.2f}", "-ar", "44100", "-ac", "2", wav])
             else:
