@@ -54,7 +54,7 @@ def draw_text_block(d, text, cx, top, maxw, maxh, fill, hi=100):
     y = top + (maxh - total) / 2
     for line in lines:
         w = d.textlength(line, font=f)
-        d.text((cx - w / 2, y), line, font=f, fill=fill, stroke_width=max(3, size // 14), stroke_fill=(10, 10, 20))
+        d.text((cx - w / 2, y), line, font=f, fill=fill, stroke_width=max(3, size // 14), stroke_fill=(0,0,0))
         y += size * 1.3
 
 
@@ -62,7 +62,7 @@ def draw_frame(bg, accent, seg, t, progress):
     img = bg.copy()
     d = ImageDraw.Draw(img)
     d.rectangle([0, 0, W, 14], fill=(255, 255, 255, 60))
-    d.rectangle([0, 0, int(W * progress), 14], fill=accent)
+    d.rectangle([0, 0, int(W * progress), 14], fill=255,255,255)
     slide = int((1 - min(1, t / 0.25)) ** 2 * 60)
     st = seg["style"]
     if st == "count":
@@ -71,9 +71,9 @@ def draw_frame(bg, accent, seg, t, progress):
         d.text(((W - d.textlength(s, font=lab)) / 2, 330), s, font=lab, fill=(255, 255, 255))
         big = font(420)
         n = seg["text"]
-        d.text(((W - d.textlength(n, font=big)) / 2, 440 + slide), n, font=big, fill=accent, stroke_width=10, stroke_fill=(10, 10, 20))
+        d.text(((W - d.textlength(n, font=big)) / 2, 440 + slide), n, font=big, fill=255,255,255, stroke_width=10, stroke_fill=(0,0,0,))
     else:
-        color = accent if st in ("hook", "answer", "cta") else (255, 255, 255)
+        color = (255, 255, 255)
         draw_text_block(d, seg["text"], W // 2, 180 + slide, W - 120, 860, color, hi=96 if st != "body" else 84)
     sm = font(34)
     tag = "@Trending"
@@ -95,9 +95,7 @@ def make_video(segments, pal_idx, out_path):
     work = tempfile.mkdtemp()
     fake = os.environ.get("FAKE_TTS") == "1"  # offline layout test: silent audio
     try:
-        c1, c2 = PALETTES[pal_idx]
-        accent = ACCENTS[pal_idx]
-        bg = gradient(c1, c2)
+        bg = Image.new("RGB", (W, H), (0, 0, 0))
         wavs, durs = [], []
         for i, seg in enumerate(segments):
             wav = os.path.join(work, f"s{i}.wav")
