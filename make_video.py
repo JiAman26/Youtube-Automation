@@ -1,16 +1,21 @@
-"""Renders a ~20s vertical video from segments: animated text + voice. Needs ffmpeg/ffprobe."""
-import os, shutil, subprocess, tempfile
+"""Renders ~20s vertical video: animated tech background, typewriter text, natural free voice. Needs ffmpeg."""
+import asyncio, math, os, random, shutil, subprocess, tempfile
 from PIL import Image, ImageDraw, ImageFont
 from content import PALETTES, ACCENTS
+from config import CHANNEL_NAME, VOICE
 
-W, H, FPS, TEMPO = 720, 1280, 12, 1.1
-FONT_PATHS = ["/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
-              "C:/Windows/Fonts/arial.ttf", "/System/Library/Fonts/Supplemental/Arial.ttf"]
+try:
+    import art3d
+except Exception as _e:  # the video still works without the 3D art
+    art3d = None
+    print('3D art not available:', _e)
 
-# Design Constants for the "Parchment" look
-BG_COLOR = (245, 235, 200) # Parchment/Cream background
-FRAME_COLOR = (100, 60, 40) # Brown frame color
-TEXT_COLOR = (0, 0, 0)     # Black text
+W, H, FPS = 720, 1280, 12
+FONT_PATHS = ["/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
+              "C:/Windows/Fonts/arialbd.ttf", "/System/Library/Fonts/Supplemental/Arial Bold.ttf"]
+_rnd = random.Random(5)
+DOTS = [(_rnd.random() * W, _rnd.random() * H, _rnd.uniform(25, 70), _rnd.uniform(3, 7)) for _ in range(18)]
+
 
 def font(size):
     for p in FONT_PATHS:
@@ -18,9 +23,15 @@ def font(size):
             return ImageFont.truetype(p, size)
     return ImageFont.load_default(size)
 
-def draw_framed_box(d, box, fill, outline, width=5):
-    """Helper to draw a box with a border."""
-    d.rectangle(box, fill=fill, outline=outline, width=width)
+
+def gradient(c1, c2, w=W, h=H):
+    img = Image.new("RGB", (w, h))
+    d = ImageDraw.Draw(img)
+    for y in range(h):
+        f = y / h
+        d.line([(0, y), (w, y)], fill=tuple(int(c1[i] + (c2[i] - c1[i]) * f) for i in range(3)))
+    return img
+
 
 def wrap(d, text, f, maxw):
     lines = []
@@ -31,12 +42,12 @@ def wrap(d, text, f, maxw):
             if d.textlength(test, font=f) <= maxw or not cur:
                 cur = test
             else:
-                lines.append(cur)
-                cur = word
+                lines.append(cur); cur = word
         lines.append(cur)
     return lines
 
-def fit(d, text, maxw, maxh, hi=60, lo=30):
+
+def fit(d, text, maxw, maxh, hi=100, lo=40):
     for size in range(hi, lo - 1, -4):
         f = font(size)
         lines = wrap(d, text, f, maxw)
@@ -45,88 +56,151 @@ def fit(d, text, maxw, maxh, hi=60, lo=30):
     f = font(lo)
     return f, wrap(d, text, f, maxw), lo
 
-def draw_text_block(d, text, cx, top, maxw, maxh, fill, hi=60):
+
+def draw_text_block(d, text, cx, top, maxw, maxh, fill, hi=100, frac=1.0):
+    """frac < 1 gives a typewriter reveal; layout is fixed from the full text so nothing jumps."""
     f, lines, size = fit(d, text, maxw, maxh, hi)
-    total = len(lines) * size * 1.3
-    y = top + (maxh - total) / 2
+    show = int(sum(len(l) for l in lines) * frac + 0.999)
+    y = top + (maxh - len(lines) * size * 1.3) / 2
     for line in lines:
         w = d.textlength(line, font=f)
-        # Using white stroke for contrast on black text
-        d.text((cx - w / 2, y), line, font=f, fill=fill, stroke_width=max(2, size // 18), stroke_fill=(255, 255, 255))
+        part = line[:max(0, show)]
+        show -= len(line)
+        if part:
+            d.text((cx - w / 2, y), part, font=f, fill=fill, stroke_width=max(3, size // 14), stroke_fill=(10, 10, 20))
         y += size * 1.3
 
-def draw_frame(bg, seg, t, progress):
-    img = bg.copy()
+
+def draw_bg(src, accent, t):
+    """Moving grid lines + floating glowing dots over the gradient."""
+    img = src.copy()
     d = ImageDraw.Draw(img)
-    
-    # Progress bar
-    d.rectangle([0, 0, W, 14], fill=(200, 200, 200)) 
-    d.rectangle([0, 0, int(W * progress), 14], fill=(0, 0, 0))
-    
+    sp = 80
+    off = int(t * 28) % sp
+    for y in range(-sp, H, sp):
+        yy = y + off
+        if 0 <= yy < H:
+            col = tuple(min(255, c + 22) for c in src.getpixel((2, yy)))
+            d.line([(0, yy), (W, yy)], fill=col, width=2)
+    for x in range(0, W, sp):
+        col = tuple(min(255, c + 16) for c in src.getpixel((x, H // 2)))
+        d.line([(x, 0), (x, H)], fill=col, width=2)
+    for i, (x0, y0, speed, r) in enumerate(DOTS):
+        x = x0 + math.sin(t * 0.9 + i) * 22
+        y = (y0 - t * speed) % H
+        col = tuple((accent[k] + src.getpixel((int(x) % W, int(y)))[k]) // 2 for k in range(3))
+        d.ellipse([x - r, y - r, x + r, y + r], fill=col)
+    return img
+
+
+def paste_art(img, accent, seg, t, art):
+    """Mascot (bottom left, talks while the voice speaks) and topic icon (bottom right)."""
+    gt = seg.get("gt", 0) + t
+    blink = (gt % 3.2) < 0.16
+    talking = bool(seg.get("say"))
+    idx = int(gt * 9) % 4 if talking else -1
+    key = (idx, blink)
+    if key not in art["m"]:
+        mouth = [0.15, 0.9, 0.4, 0.75][idx] if talking else None
+        art["m"][key] = art3d.mascot_sprite(accent, mouth, blink, 230)
+    m = art["m"][key]
+    bob = int(math.sin(gt * 3) * 8)
+    img.paste(m, (24, 965 + bob), m)
+    ic = art["icon"]
+    img.paste(ic, (W - ic.width - 24, 962 - bob // 2), ic)
+
+
+def draw_frame(src, accent, seg, t, dur, progress, art=None):
+    img = draw_bg(src, accent, seg.get("gt", 0) + t)
+    d = ImageDraw.Draw(img)
+    d.rectangle([0, 0, int(W * progress), 14], fill=accent)
     slide = int((1 - min(1, t / 0.25)) ** 2 * 60)
     st = seg["style"]
-
+    badge = seg.get("badge")
+    if badge:
+        bf = font(32)
+        bw = d.textlength(badge, font=bf)
+        d.rounded_rectangle([36, 40, 36 + bw + 44, 100], radius=30, fill=accent)
+        d.text((58, 50), badge, font=bf, fill=(15, 15, 30))
     if st == "count":
-        lab = font(48)
+        lab = font(56)
         s = "THINK FAST"
-        d.text(((W - d.textlength(s, font=lab)) / 2, 330), s, font=lab, fill=TEXT_COLOR)
-        big = font(300)
+        d.text(((W - d.textlength(s, font=lab)) / 2, 330), s, font=lab, fill=(255, 255, 255))
+        big = font(420)
         n = seg["text"]
-        d.text(((W - d.textlength(n, font=big)) / 2, 440 + slide), n, font=big, fill=TEXT_COLOR, stroke_width=8, stroke_fill=(255, 255, 255))
+        d.text(((W - d.textlength(n, font=big)) / 2, 440 + slide), n, font=big, fill=accent, stroke_width=10, stroke_fill=(10, 10, 20))
     else:
-        # Draw frame box for quiz elements
-        if st in ["hook", "body", "answer"]:
-            box_coords = [50, 200 + slide, 670, 600 + slide]
-            draw_framed_box(d, box_coords, fill=(255, 255, 255), outline=FRAME_COLOR, width=6)
-            
-            # Draw Text centered inside
-            draw_text_block(d, seg["text"], W / 2, 220 + slide, W - 120, 360, TEXT_COLOR, hi=56)
-
-    # Tag at bottom
-    sm = font(28)
-    tag = "@Trending"
-    d.text(((W - d.textlength(tag, font=sm)) / 2, 1190), tag, font=sm, fill=TEXT_COLOR)
+        color = accent if st in ("hook", "answer", "cta") else (255, 255, 255)
+        frac = min(1.0, t / max(0.5, dur * 0.55)) if st == "body" else 1.0
+        draw_text_block(d, seg["text"], W // 2, 150 + slide, W - 120, 790, color, hi=96 if st != "body" else 84, frac=frac)
+    if art:
+        try:
+            paste_art(img, accent, seg, t, art)
+        except Exception:
+            pass
+    sm = font(34)
+    d.text(((W - d.textlength(CHANNEL_NAME, font=sm)) / 2, 1228), CHANNEL_NAME, font=sm, fill=(255, 255, 255))
     return img
+
 
 def audio_dur(path):
     out = subprocess.check_output(["ffprobe", "-v", "error", "-show_entries", "format=duration",
                                    "-of", "csv=p=0", path])
     return float(out.decode().strip())
 
+
 def run(cmd):
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error"] + cmd, check=True)
 
+
+def tts(text, mp3):
+    """Natural free voice via edge-tts; falls back to gTTS if blocked. Returns playback tempo."""
+    try:
+        import edge_tts
+        asyncio.run(edge_tts.Communicate(text, VOICE).save(mp3))
+        if os.path.getsize(mp3) > 1000:
+            return 1.05
+    except Exception as e:
+        print("edge-tts failed, using gTTS:", e)
+    from gtts import gTTS
+    gTTS(text, lang="en", tld="com").save(mp3)
+    return 1.1
+
+
 def make_video(segments, pal_idx, out_path):
     work = tempfile.mkdtemp()
-    fake = os.environ.get("FAKE_TTS") == "1"
+    fake = os.environ.get("FAKE_TTS") == "1"  # offline layout test: silent audio
     try:
-        bg = Image.new("RGB", (W, H), BG_COLOR) # Parchment background
+        c1, c2 = PALETTES[pal_idx]
+        accent = ACCENTS[pal_idx]
+        src = gradient(c1, c2)
+        art = None
+        if art3d:
+            try:
+                art = {"icon": art3d.icon_sprite(segments[0].get("icon", "bulb"), accent, 330), "m": {}}
+            except Exception as e:
+                print("3D art skipped:", e)
         wavs, durs = [], []
-        
         for i, seg in enumerate(segments):
             wav = os.path.join(work, f"s{i}.wav")
             if seg.get("say") and not fake:
-                from gtts import gTTS
                 mp3 = os.path.join(work, f"s{i}.mp3")
-                gTTS(seg["say"], lang="en", tld="com").save(mp3)
-                dur = max(seg["min"], audio_dur(mp3) / TEMPO + 0.5)
-                run(["-i", mp3, "-af", f"atempo={TEMPO},apad", "-t", f"{dur:.2f}", "-ar", "44100", "-ac", "2", wav])
+                tempo = tts(seg["say"], mp3)
+                dur = max(seg["min"], audio_dur(mp3) / tempo + 0.5)
+                run(["-i", mp3, "-af", f"atempo={tempo},apad", "-t", f"{dur:.2f}", "-ar", "44100", "-ac", "2", wav])
             else:
                 dur = max(seg["min"], len((seg.get("say") or "").split()) * 0.35 + 0.5) if fake else seg["min"]
                 run(["-f", "lavfi", "-i", "anullsrc=r=44100:cl=stereo", "-t", f"{dur:.2f}", wav])
             wavs.append(wav); durs.append(dur)
-            
         total_t = sum(durs)
-        n = 0
-        elapsed = 0.0
+        n, elapsed = 0, 0.0
         for seg, dur in zip(segments, durs):
-            frames = max(1, round(dur * FPS))
-            for f in range(frames):
+            seg["gt"] = elapsed
+            for f in range(max(1, round(dur * FPS))):
                 t = f / FPS
-                draw_frame(bg, seg, t, (elapsed + t) / total_t).save(os.path.join(work, f"f{n:05d}.jpg"), quality=88)
+                draw_frame(src, accent, seg, t, dur, (elapsed + t) / total_t, art).save(os.path.join(work, f"f{n:05d}.jpg"), quality=88)
                 n += 1
             elapsed += dur
-        
         lst = os.path.join(work, "list.txt")
         with open(lst, "w") as fh:
             fh.writelines(f"file '{w}'\n" for w in wavs)
