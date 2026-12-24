@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Process YouTube Shorts from out/, upload to temporary host for public URL, and post to Instagram Reels."""
+"""Process YouTube Shorts from out/, upload to temporary host, and post to Instagram Reels."""
 import os
 import json
 import subprocess
@@ -14,21 +14,22 @@ IG_INSTA_ACCOUNT_ID = os.environ.get("IG_INSTA_ACCOUNT_ID", "")
 IG_API_VERSION = "v18.0"
 
 def upload_to_temp_host(video_path):
-    """Upload video to file.io to get a public URL required by Instagram API."""
-    print(f"Uploading {video_path} to temporary public host...")
-    # curl -F "file=@/path/to/video.mp4" https://file.io
+    """Upload video to transfer.sh to get a public URL required by Instagram API."""
+    print(f"Uploading {video_path} to temporary public host (transfer.sh)...")
+    filename = os.path.basename(video_path)
     resp = subprocess.run(
-        ["curl", "-s", "-F", f"file=@{video_path}", "https://file.io"],
+        ["curl", "-s", "--upload-file", video_path, f"https://transfer.sh/{filename}"],
         capture_output=True, text=True
     )
-    print(f"Temp Host Response: {resp.stdout}")
-    try:
-        data = json.loads(resp.stdout)
-        if data.get("success"):
-            return data.get("link")
-    except Exception as e:
-        print(f"Failed to parse temp host response: {e}")
-    return None
+
+    video_url = resp.stdout.strip()
+    print(f"Temp Host Response: {video_url}")
+
+    if video_url.startswith("https://transfer.sh/"):
+        return video_url
+    else:
+        print(f"Failed to upload to temp host. Response: {resp.stdout}")
+        return None
 
 def post_to_instagram(video_path, caption):
     """Post video to Instagram via Graph API."""
@@ -43,9 +44,9 @@ def post_to_instagram(video_path, caption):
 
         # Step 2: Create Instagram Reel container
         url = f"https://graph.facebook.com/{IG_API_VERSION}/{IG_INSTA_ACCOUNT_ID}/media"
-        
+
         print("Creating Instagram Reel container...")
-        # Note: 'video_url' parameter is the public link we just got from file.io
+        # Note: 'video_url' parameter is the public link we just got from transfer.sh
         resp = subprocess.run(
             ["curl", "-s", "-X", "POST", url,
              "-d", f"media_type=REELS",
@@ -126,9 +127,9 @@ def main():
             os.makedirs("processed", exist_ok=True)
             subprocess.run(["mv", video_path, os.path.join("processed", video_name)])
             print(f"Moved {video_name} to processed/")
-        
+
         # Process one video per run to keep it simple and stay under rate limits
-        break 
+        break
 
     print(f"\n=== Done ===")
 
