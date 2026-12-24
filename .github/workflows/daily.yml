@@ -5,6 +5,9 @@ on:
     - cron: '0 8,14,20 * * *'  # Runs 3 times a day
   workflow_dispatch:           # Allows manual run from GitHub
 
+permissions:
+  contents: write  # <--- ADD THIS LINE HERE
+
 jobs:
   run-automation:
     runs-on: ubuntu-latest
