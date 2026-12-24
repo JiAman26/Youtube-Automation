@@ -1,38 +1,52 @@
-name: Shorts (3 batches/day)
+name: YouTube & Instagram Automation
+
 on:
   schedule:
-    - cron: "0 15 * * *"
-    - cron: "0 21 * * *"
-    - cron: "0 1 * * *"
-  workflow_dispatch: {}
-permissions:
-  contents: write
+    - cron: '0 8,14,20 * * *'  # Runs 3 times a day
+  workflow_dispatch:           # Allows manual run from GitHub
+
 jobs:
-  run:
+  run-automation:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with: { python-version: "3.11" }
-      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
-      - run: pip install -r requirements.txt
-      - name: Pick slot from run hour (UTC)
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install System Dependencies
         run: |
-          H=$(date -u +%H); H=$((10#$H))
-          if [ "$H" -ge 12 ] && [ "$H" -le 18 ]; then echo "SLOT=0" >> $GITHUB_ENV
-          elif [ "$H" -ge 19 ] && [ "$H" -le 23 ]; then echo "SLOT=1" >> $GITHUB_ENV
-          else echo "SLOT=2" >> $GITHUB_ENV; fi
-      - run: python main.py
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+
+      - name: Install Python Dependencies
+        run: |
+          pip install -r requirements.txt
+          pip install gtts
+
+      - name: Run YouTube Automation
         env:
           YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
           YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
           YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
-          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
-          USE_AI: ${{ secrets.ANTHROPIC_API_KEY != '' && '1' || '0' }}
-          VIDEOS_PER_BATCH: "2"
-          BATCHES_PER_DAY: "3"
-      - name: Remember used topics
+          VIDEOS_PER_BATCH: 1
+          BATCHES_PER_DAY: 3
+        run: python main.py
+
+      - name: Upload to Instagram
+        env:
+          IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
+          IG_PAGE_ID: ${{ secrets.IG_PAGE_ID }}
+          IG_INSTA_ACCOUNT_ID: ${{ secrets.IG_INSTA_ACCOUNT_ID }}
+        run: python scripts/process_instagram.py
+
+      - name: Commit Updated State
         run: |
-          git config user.name "github-actions"; git config user.email "actions@github.com"
-          git add used.json && git commit -m "update used topics" && git push || true
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "github-actions[bot]@users.noreply.github.com"
+          git add used.json
+          git commit -m "Update used facts/quizzes" || echo "No changes to commit"
+          git push
