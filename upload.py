@@ -14,9 +14,9 @@ def service():
     return build("youtube", "v3", credentials=creds)
 
 
-def upload(yt, video, thumb, title, desc, tags, lang="en"):
+def upload(yt, video, thumb, title, desc, tags, lang="en", category="27"):
     body = {
-        "snippet": {"title": title, "description": desc, "tags": tags, "categoryId": "27", "defaultLanguage": lang, "defaultAudioLanguage": lang},
+        "snippet": {"title": title, "description": desc, "tags": tags, "categoryId": category, "defaultLanguage": lang, "defaultAudioLanguage": lang},
         "status": {"privacyStatus": os.environ.get("PRIVACY", "public"),
                    "selfDeclaredMadeForKids": False},
     }
