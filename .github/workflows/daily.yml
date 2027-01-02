@@ -1,55 +1,45 @@
-name: YouTube & Instagram Automation
-
+name: Shorts (3 batches/day)
 on:
   schedule:
-    - cron: '0 8,14,20 * * *'  # Runs 3 times a day
-  workflow_dispatch:           # Allows manual run from GitHub
-
+    - cron: "0 1 * * *"   # set 1: 6:30 AM India
+    - cron: "0 3 * * *"   # set 2: 8:30 AM India
+    - cron: "0 5 * * *"   # set 3: 10:30 AM India
+  workflow_dispatch: {}
 permissions:
-  contents: write  # <--- ADD THIS LINE HERE
-
+  contents: write
+concurrency:
+  group: shorts
+  cancel-in-progress: false
 jobs:
-  run-automation:
+  run:
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     steps:
-      - name: Checkout Repository
-        uses: actions/checkout@v4
-
-      - name: Set up Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: '3.11'
-
-      - name: Install System Dependencies
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11" }
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - run: pip install -r requirements.txt
+      - name: Pick slot from run hour (UTC)
         run: |
-          sudo apt-get update
-          sudo apt-get install -y ffmpeg
-
-      - name: Install Python Dependencies
-        run: |
-          pip install -r requirements.txt
-          pip install gtts
-
-      - name: Run YouTube Automation
+          H=$(date -u +%H); H=$((10#$H))
+          if [ "$H" -lt 2 ]; then echo "SLOT=0" >> $GITHUB_ENV
+          elif [ "$H" -lt 4 ]; then echo "SLOT=1" >> $GITHUB_ENV
+          else echo "SLOT=2" >> $GITHUB_ENV; fi
+      - run: python main.py
         env:
           YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
           YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
           YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
-          VIDEOS_PER_BATCH: 1
-          BATCHES_PER_DAY: 3
-        run: python main.py
-
-      - name: Upload to Instagram
-        env:
-          IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
-          IG_PAGE_ID: ${{ secrets.IG_PAGE_ID }}
-          IG_INSTA_ACCOUNT_ID: ${{ secrets.IG_INSTA_ACCOUNT_ID }}
-        run: python scripts/process_instagram.py
-
-      - name: Commit Updated State
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          USE_AI: ${{ (secrets.GEMINI_API_KEY != '' || secrets.ANTHROPIC_API_KEY != '') && '1' || '0' }}
+          CHANNEL_NAME: "Knowledgeable Vibe"
+          VOICE: "en-US-AndrewNeural"
+          VIDEOS_PER_BATCH: "2"
+          BATCHES_PER_DAY: "3"
+      - name: Remember used topics
+        if: always()
         run: |
-          git config --global user.name "github-actions[bot]"
-          git config --global user.email "github-actions[bot]@users.noreply.github.com"
-          git add used.json
-          git commit -m "Update used facts/quizzes" || echo "No changes to commit"
-          git push
+          git config user.name "github-actions"; git config user.email "actions@github.com"
+          git add used.json && git commit -m "update used topics" && git push || true
