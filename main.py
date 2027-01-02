@@ -29,8 +29,14 @@ def pick_items(used):
         except Exception as e:
             print("AI generation failed, using built-in content:", e)
     plan = build_plan()
-    day = datetime.date.today().toordinal()
-    return [plan[(day * PER_BATCH * BATCHES + SLOT * PER_BATCH + i) % len(plan)] for i in range(PER_BATCH)]
+
+    def last_seen(it):
+        k = key(it)
+        return max((i for i, u in enumerate(used) if u == k), default=-1)
+
+    # never-used items first, then the ones used longest ago: the same video is never picked twice in a row
+    order = sorted(range(len(plan)), key=lambda n: (last_seen(plan[n]), n))
+    return [plan[n] for n in order[:PER_BATCH]]
 
 
 def main():
@@ -45,15 +51,15 @@ def main():
     for i, item in enumerate(items):
         rng = random.Random(day * 1000 + SLOT * 10 + i)
         segs, pal = segments_for(item, rng)
-        title, desc, tags = make_metadata(item, rng)
+        title, desc, tags, cat = make_metadata(item, rng)
         v, t = f"out/video_{i}.mp4", f"out/thumb_{i}.jpg"
         secs = make_video(segs, pal, v)
         make_thumbnail(segs, pal, t)
         print(f"Created ({secs:.1f}s):", title)
-        used.append(key(item))
         if not DRY:
-            print("Uploaded:", "https://youtu.be/" + upload(yt, v, t, title, desc, tags))
-    json.dump(used[-300:], open(USED_FILE, "w"))
+            print("Uploaded:", "https://youtu.be/" + upload(yt, v, t, title, desc, tags, "en", cat))
+        used.append(key(item))                      # saved right after each video, so a crash cannot cause repeats
+        json.dump(used[-300:], open(USED_FILE, "w"))
 
 
 if __name__ == "__main__":
